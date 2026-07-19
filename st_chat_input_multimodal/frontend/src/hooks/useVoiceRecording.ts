@@ -7,7 +7,10 @@ import {
   SpeechRecognitionLike,
   VoiceRecognitionMethod,
 } from '../types'
-import { RECORDING_TIMER_INTERVAL_MS } from '../constants'
+import {
+  RECORDING_TIMER_INTERVAL_MS,
+  TRANSCRIPTION_TIMEOUT_MS,
+} from '../constants'
 import { createErrorState, logError } from '../utils/errorUtils'
 import { 
   checkWebSpeechSupport, 
@@ -70,6 +73,7 @@ export const useVoiceRecording = ({
   const discardRecordingRef = useRef<boolean>(false)
   const isUnmountedRef = useRef<boolean>(false)
   const handledTranscriptionFeedbackIdRef = useRef<string | null>(null)
+  const activeTranscriptionRequestIdRef = useRef<string | null>(null)
 
   const reportError = useCallback((
     message: string,
@@ -96,6 +100,12 @@ export const useVoiceRecording = ({
     }
 
     handledTranscriptionFeedbackIdRef.current = transcriptionFeedbackId
+
+    if (activeTranscriptionRequestIdRef.current !== transcriptionFeedbackId) {
+      return
+    }
+
+    activeTranscriptionRequestIdRef.current = null
 
     if (transcriptionError) {
       reportError(transcriptionError)
@@ -124,6 +134,23 @@ export const useVoiceRecording = ({
     onClearError,
     reportError,
   ])
+
+  useEffect(() => {
+    if (!isTranscribing) {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      activeTranscriptionRequestIdRef.current = null
+
+      if (!isUnmountedRef.current) {
+        setIsTranscribing(false)
+        reportError('Transcription timed out. Please try again.')
+      }
+    }, TRANSCRIPTION_TIMEOUT_MS)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [isTranscribing, reportError])
 
   const clearAudioChunks = useCallback(() => {
     audioChunksRef.current = []
@@ -338,22 +365,30 @@ export const useVoiceRecording = ({
     }
 
     const audioChunks = [...audioChunksRef.current]
+    const requestId = Date.now()
+    const requestIdString = String(requestId)
+    activeTranscriptionRequestIdRef.current = requestIdString
     setIsTranscribing(true)
     
     try {
       await sendAudioForTranscription(
         audioChunks,
         voiceLanguage,
+        requestId,
         mimeType
       )
 
       clearAudioChunks()
     } catch (error) {
-      if (!isUnmountedRef.current) {
-        setIsTranscribing(false)
+      if (activeTranscriptionRequestIdRef.current === requestIdString) {
+        activeTranscriptionRequestIdRef.current = null
+
+        if (!isUnmountedRef.current) {
+          setIsTranscribing(false)
+          reportError('Transcription failed. Please try again.')
+        }
       }
       logError('Audio transcription request error', error)
-      reportError('Transcription failed. Please try again.')
     }
   }, [clearAudioChunks, voiceRecognitionMethod, voiceLanguage, reportError])
 

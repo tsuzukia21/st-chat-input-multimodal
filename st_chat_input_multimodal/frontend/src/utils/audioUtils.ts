@@ -47,6 +47,7 @@ const blobToDataUrl = (blob: Blob): Promise<string> =>
 export const sendAudioForTranscription = async (
   audioChunks: Blob[],
   language: string,
+  requestId: number,
   mimeType = 'audio/webm'
 ): Promise<void> => {
   if (audioChunks.length === 0) {
@@ -58,7 +59,7 @@ export const sendAudioForTranscription = async (
     type: 'transcription_request',
     audio_data: await blobToDataUrl(audioBlob),
     language,
-    request_id: Date.now(),
+    request_id: requestId,
   }
 
   Streamlit.setComponentValue(request)

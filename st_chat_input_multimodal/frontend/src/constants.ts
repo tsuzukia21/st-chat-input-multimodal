@@ -70,3 +70,4 @@ export const UI_STYLE = {
 } as const
 
 export const RECORDING_TIMER_INTERVAL_MS = 1000
+export const TRANSCRIPTION_TIMEOUT_MS = 60_000
