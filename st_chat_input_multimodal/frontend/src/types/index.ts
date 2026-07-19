@@ -32,6 +32,7 @@ export interface SpeechRecognitionLike extends EventTarget {
   lang: string
   onresult: ((event: SpeechRecognitionEventLike) => void) | null
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null
+  onend: ((event: Event) => void) | null
   start: () => void
   stop: () => void
   abort: () => void

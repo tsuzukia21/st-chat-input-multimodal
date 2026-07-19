@@ -47,6 +47,13 @@ const getSpeechRecognitionErrorMessage = (error: string): string => {
   }
 }
 
+const FATAL_SPEECH_RECOGNITION_ERRORS = new Set([
+  'audio-capture',
+  'language-not-supported',
+  'not-allowed',
+  'service-not-allowed',
+])
+
 export const useVoiceRecording = ({
   voiceRecognitionMethod,
   voiceLanguage,
@@ -338,10 +345,28 @@ export const useVoiceRecording = ({
     }
     
     recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
-      if (event.error !== 'aborted') {
-        logError('Voice recognition error', event.error)
-        reportError(getSpeechRecognitionErrorMessage(event.error))
+      if (event.error === 'aborted') {
+        return
       }
+
+      logError('Voice recognition error', event.error)
+      reportError(getSpeechRecognitionErrorMessage(event.error))
+
+      if (FATAL_SPEECH_RECOGNITION_ERRORS.has(event.error)) {
+        stopCurrentRecording({
+          abortRecognition: true,
+          discardRecording: true,
+        })
+      }
+    }
+
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) {
+        return
+      }
+
+      recognitionRef.current = null
+      stopCurrentRecording({ discardRecording: true })
     }
     
     recognitionRef.current = recognition
@@ -352,8 +377,9 @@ export const useVoiceRecording = ({
       recognitionRef.current = null
       logError('Voice recognition start error', error)
       reportError('Voice recognition failed. Please try again.')
+      stopCurrentRecording({ discardRecording: true })
     }
-  }, [voiceLanguage, onTextUpdate, reportError])
+  }, [voiceLanguage, onTextUpdate, reportError, stopCurrentRecording])
 
   /**
    * Handle recording completion
