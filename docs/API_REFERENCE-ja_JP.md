@@ -108,8 +108,14 @@ multimodal_chat_input(
 - `max_files` は正の整数である必要があります。
 - `max_recording_time` は `1` から `300` の範囲である必要があります。
 - `voice_recognition_method` は `"web_speech"` または `"openai_whisper"` のみ指定できます。
-- アップロードファイルは拡張子、サイズ、マジックバイトで検証されます。
+- アップロードファイルはブラウザ側で検証され、Pythonラッパーから返却される前にも
+  再検証されます。Python側では返却値の構造、ファイル数、デコード後のサイズ、
+  許可拡張子、画像シグネチャを確認し、不正な場合は送信全体を破棄します。
 - 表示時のファイル名はサニタイズされます。
+- ファイル名はクライアント由来の未信頼入力です。ファイルシステムのパスとして使う前に、
+  アプリケーション側でも用途に応じた検証とサニタイズを行ってください。
+- Whisper音声は厳格なBase64デコードを行い、Python側で1 MiBまたは
+  `max_recording_time` 1秒あたり64 KiBのうち大きい方を上限とします。
 - 音声文字起こしの実行時失敗は、安全なインラインメッセージに変換されます。
 
 #### 3.2  返却値
@@ -119,10 +125,10 @@ multimodal_chat_input(
     "text": str,                     # テキスト入力。音声文字起こし結果を含む
     "files": [                       # アップロードファイル
         {
-            "name": str,
-            "type": str,             # MIME type
-            "size": int,             # bytes
-            "data": str              # base64 エンコード済みデータ
+            "name": str,             # クライアント由来の未信頼ファイル名
+            "type": str,             # 検証済み内容から導出したMIME type
+            "size": int,             # 検証済みデコード後バイト数
+            "data": str              # data:<mime>;base64,... 形式のURL
         }
     ],
     "audio_metadata": {              # 音声入力メタデータ

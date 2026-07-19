@@ -108,8 +108,14 @@ multimodal_chat_input(
 - `max_files` must be a positive integer.
 - `max_recording_time` must be between `1` and `300`.
 - `voice_recognition_method` must be `"web_speech"` or `"openai_whisper"`.
-- Uploaded files are validated by extension, size, and magic bytes before they are accepted.
+- Uploaded files are checked in the browser and revalidated by the Python wrapper before
+  they are returned. Python verifies the result schema, file count, decoded size,
+  allowed extension, and image signature. A failed check discards the entire submission.
 - Displayed filenames are sanitized before rendering in the UI.
+- File names remain untrusted client input. Do not use them as filesystem paths without
+  application-specific validation and sanitization.
+- Whisper audio is strictly Base64-decoded with a Python-side limit of the greater of
+  1 MiB or 64 KiB per configured second of `max_recording_time`.
 - Runtime transcription failures are converted into user-safe inline messages.
 
 #### 3.2  Return schema
@@ -119,10 +125,10 @@ multimodal_chat_input(
     "text": str,                     # user text (incl. speech-to-text)
     "files": [                       # uploaded files (optional)
         {
-            "name": str,
-            "type": str,             # MIME
-            "size": int,            # bytes
-            "data": str             # base64-encoded file content
+            "name": str,             # untrusted client-provided name
+            "type": str,             # MIME derived from verified content
+            "size": int,             # verified decoded bytes
+            "data": str              # data:<mime>;base64,... URL
         }
     ],
     "audio_metadata": {              # voice info

@@ -6,10 +6,13 @@ import pytest
 from st_chat_input_multimodal import (
     _build_session_state_key,
     _decode_audio_data,
+    _get_max_audio_size_bytes,
     _get_transcription_error_message,
     _get_transcription_request,
     _get_transcription_request_fingerprint,
     _is_positive_integer,
+    _validate_component_value,
+    _validate_file_data,
     _validate_component_parameters,
     _TRANSCRIPTION_FALLBACK_MESSAGE,
     _TRANSCRIPTION_INVALID_AUDIO_MESSAGE,
@@ -145,6 +148,30 @@ def test_decode_audio_data_malformed_data_uri():
         _decode_audio_data("data:audio/mp4;base64")
 
 
+def test_decode_audio_data_rejects_non_base64_data_uri():
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data("data:audio/mp4,abcd")
+
+
+def test_decode_audio_data_uses_strict_base64_validation():
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data("aGVsbG8=!!!")
+
+
+def test_decode_audio_data_enforces_decoded_size_limit():
+    raw = b"1234"
+    encoded = base64.b64encode(raw).decode()
+
+    assert _decode_audio_data(encoded, max_size_bytes=len(raw))[0] == raw
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data(encoded, max_size_bytes=len(raw) - 1)
+
+
+def test_get_max_audio_size_bytes_uses_minimum_and_recording_time():
+    assert _get_max_audio_size_bytes(1) == 1024 * 1024
+    assert _get_max_audio_size_bytes(60) == 60 * 64 * 1024
+
+
 # --- _get_transcription_error_message ---
 
 
@@ -270,3 +297,173 @@ def test_fingerprint_without_request_id_or_audio_data():
 def test_build_session_state_key():
     result = _build_session_state_key("my_key", "suffix")
     assert result == "_st_chat_input_multimodal_suffix_my_key"
+
+
+# --- defensive component value validation ---
+
+
+_PNG_BYTES = b"\x89PNG\r\n\x1a\nimage data"
+
+
+def _file_data(**overrides):
+    defaults = {
+        "name": "image.png",
+        "type": "image/png",
+        "size": len(_PNG_BYTES),
+        "data": "data:image/png;base64," + base64.b64encode(_PNG_BYTES).decode("ascii"),
+    }
+    defaults.update(overrides)
+    return defaults
+
+
+def _component_value(**overrides):
+    defaults = {
+        "text": "hello",
+        "files": [_file_data()],
+        "audio_metadata": None,
+        "_timestamp": 123,
+    }
+    defaults.update(overrides)
+    return defaults
+
+
+def _component_validation_params(**overrides):
+    defaults = {
+        "max_chars": 100,
+        "disabled": False,
+        "accepted_file_types": ["jpg", "jpeg", "png", "gif", "webp"],
+        "max_file_size_mb": 1,
+        "max_files": 5,
+        "enable_voice_input": False,
+        "voice_recognition_method": "web_speech",
+        "voice_language": "ja-JP",
+        "max_recording_time": 60,
+    }
+    defaults.update(overrides)
+    return defaults
+
+
+def test_validate_component_value_returns_only_validated_public_fields():
+    value = _component_value(extra="not returned")
+    result = _validate_component_value(value, **_component_validation_params())
+
+    assert result == {
+        "text": "hello",
+        "files": [_file_data()],
+        "audio_metadata": None,
+    }
+
+
+@pytest.mark.parametrize("value", [None, "invalid", [], 1])
+def test_validate_component_value_rejects_non_dict(value):
+    assert _validate_component_value(value, **_component_validation_params()) is None
+
+
+def test_validate_component_value_rejects_when_disabled():
+    assert (
+        _validate_component_value(
+            _component_value(), **_component_validation_params(disabled=True)
+        )
+        is None
+    )
+
+
+def test_validate_component_value_rejects_invalid_or_oversized_text():
+    params = _component_validation_params(max_chars=2)
+
+    assert _validate_component_value(_component_value(text=1), **params) is None
+    assert _validate_component_value(_component_value(text="abc"), **params) is None
+    assert _validate_component_value(_component_value(text="😀"), **params) is not None
+    assert _validate_component_value(_component_value(text="😀a"), **params) is None
+
+
+def test_validate_component_value_rejects_invalid_or_excess_files():
+    params = _component_validation_params(max_files=1)
+
+    assert (
+        _validate_component_value(_component_value(files="invalid"), **params) is None
+    )
+    assert (
+        _validate_component_value(
+            _component_value(files=[_file_data(), _file_data()]), **params
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "file_data",
+    [
+        None,
+        {},
+        _file_data(name=1),
+        _file_data(type=1),
+        _file_data(size=True),
+        _file_data(size=len(_PNG_BYTES) + 1),
+        _file_data(data="not-a-data-url"),
+        _file_data(data="data:image/png;base64,invalid!!!"),
+        _file_data(name="image.jpg"),
+    ],
+)
+def test_validate_component_value_rejects_invalid_file_data(file_data):
+    assert (
+        _validate_component_value(
+            _component_value(files=[file_data]), **_component_validation_params()
+        )
+        is None
+    )
+
+
+def test_validate_component_value_enforces_accepted_file_types():
+    assert (
+        _validate_component_value(
+            _component_value(),
+            **_component_validation_params(accepted_file_types=["jpg"]),
+        )
+        is None
+    )
+
+
+def test_validate_file_data_enforces_actual_decoded_size_limit():
+    assert (
+        _validate_file_data(
+            _file_data(),
+            accepted_file_types=["png"],
+            max_file_size_bytes=len(_PNG_BYTES),
+        )
+        is not None
+    )
+    assert (
+        _validate_file_data(
+            _file_data(),
+            accepted_file_types=["png"],
+            max_file_size_bytes=len(_PNG_BYTES) - 1,
+        )
+        is None
+    )
+
+
+def test_validate_component_value_validates_audio_metadata():
+    metadata = {
+        "used_voice_input": True,
+        "transcription_method": "openai_whisper",
+        "recording_duration": 10,
+        "confidence": 0.9,
+        "language": "ja-JP",
+    }
+    params = _component_validation_params(
+        enable_voice_input=True,
+        voice_recognition_method="openai_whisper",
+    )
+
+    assert (
+        _validate_component_value(_component_value(audio_metadata=metadata), **params)
+        is not None
+    )
+    assert (
+        _validate_component_value(
+            _component_value(audio_metadata={**metadata, "recording_duration": 61}),
+            **params,
+        )
+        is None
+    )

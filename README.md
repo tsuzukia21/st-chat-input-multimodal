@@ -118,7 +118,12 @@ result = multimodal_chat_input(
 ```
 
 `max_chars`, `max_file_size_mb`, and `max_files` must be positive integers. `max_recording_time` must be between `1` and `300`, and `voice_recognition_method` must be either `"web_speech"` or `"openai_whisper"`.
-Uploaded images are validated by extension and file signature, and displayed filenames are sanitized before rendering.
+Uploaded images are validated in the browser and revalidated by the Python wrapper
+before they are returned. The server-side checks cover the result schema, file count,
+decoded size, allowed extension, and image signature. Invalid submissions are discarded.
+`files[].data` is a `data:<mime>;base64,...` URL. File names originate from the client
+and must be treated as untrusted, although the built-in preview sanitizes them before
+rendering.
 
 ### Chat Usage
 

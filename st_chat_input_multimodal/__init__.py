@@ -19,8 +19,17 @@ _DEFAULT_ACCEPTED_FILE_TYPES = ["jpg", "jpeg", "png", "gif", "webp"]
 _DEFAULT_MAX_FILES = 5
 _MIN_RECORDING_TIME = 1
 _MAX_RECORDING_TIME = 300
+_AUDIO_BYTES_PER_SECOND_LIMIT = 64 * 1024
+_MIN_AUDIO_SIZE_LIMIT_BYTES = 1024 * 1024
+_MAX_DATA_URL_HEADER_LENGTH = 256
 _TRANSCRIPTION_REQUEST_TYPE = "transcription_request"
 _VALID_VOICE_RECOGNITION_METHODS = {"web_speech", "openai_whisper"}
+_IMAGE_MIME_TYPE_BY_FILE_TYPE = {
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+}
 _AUDIO_FILENAME_BY_MIME_TYPE = {
     "audio/mp4": "recording.m4a",
     "audio/mpeg": "recording.mp3",
@@ -97,34 +106,75 @@ def _get_transcription_request_fingerprint(request: Dict[str, Any]) -> str:
     return hashlib.sha256(audio_data.encode("utf-8")).hexdigest()
 
 
-def _decode_audio_data(audio_data: str) -> Tuple[bytes, str]:
-    if not audio_data:
-        raise ValueError("audio_data is required for transcription")
+def _get_max_audio_size_bytes(max_recording_time: int) -> int:
+    return max(
+        _MIN_AUDIO_SIZE_LIMIT_BYTES,
+        max_recording_time * _AUDIO_BYTES_PER_SECOND_LIMIT,
+    )
 
-    mime_type = "audio/webm"
-    encoded_audio = audio_data
 
-    if audio_data.startswith("data:"):
-        header, separator, encoded_audio = audio_data.partition(",")
-        if not separator or not encoded_audio:
-            raise ValueError("audio_data is invalid")
+def _get_base64_payload(data: str) -> Tuple[str, Optional[str]]:
+    if not data.startswith("data:"):
+        return data, None
 
-        mime_type = header[5:].split(";")[0] or mime_type
+    header, separator, encoded_data = data.partition(",")
+    if not separator or not encoded_data or len(header) > _MAX_DATA_URL_HEADER_LENGTH:
+        raise ValueError("data URL is invalid")
+
+    metadata = header[5:].split(";")
+    if not metadata or "base64" not in {item.lower() for item in metadata[1:]}:
+        raise ValueError("data URL is invalid")
+
+    return encoded_data, metadata[0].lower() or None
+
+
+def _decode_base64_data(data: str, max_size_bytes: int) -> Tuple[bytes, Optional[str]]:
+    max_encoded_length = ((max_size_bytes + 2) // 3) * 4
+    if len(data) > max_encoded_length + _MAX_DATA_URL_HEADER_LENGTH:
+        raise ValueError("encoded data exceeds the size limit")
+
+    encoded_data, mime_type = _get_base64_payload(data)
+    if len(encoded_data) > max_encoded_length:
+        raise ValueError("encoded data exceeds the size limit")
 
     try:
-        return base64.b64decode(encoded_audio), mime_type.lower()
+        decoded_data = base64.b64decode(encoded_data, validate=True)
     except (ValueError, binascii.Error) as exc:
+        raise ValueError("encoded data is invalid") from exc
+
+    if len(decoded_data) > max_size_bytes:
+        raise ValueError("decoded data exceeds the size limit")
+
+    return decoded_data, mime_type
+
+
+def _decode_audio_data(
+    audio_data: str,
+    max_size_bytes: int = _MAX_RECORDING_TIME * _AUDIO_BYTES_PER_SECOND_LIMIT,
+) -> Tuple[bytes, str]:
+    if not isinstance(audio_data, str) or not audio_data:
+        raise ValueError("audio_data is required for transcription")
+
+    try:
+        audio_bytes, mime_type = _decode_base64_data(audio_data, max_size_bytes)
+    except ValueError as exc:
         raise ValueError("audio_data is invalid") from exc
+
+    return audio_bytes, mime_type or "audio/webm"
 
 
 def _transcribe_audio(
     audio_data: str,
     language: str,
     openai_api_key: str,
+    max_recording_time: int,
 ) -> str:
     from openai import OpenAI
 
-    audio_bytes, mime_type = _decode_audio_data(audio_data)
+    audio_bytes, mime_type = _decode_audio_data(
+        audio_data,
+        max_size_bytes=_get_max_audio_size_bytes(max_recording_time),
+    )
     audio_buffer = BytesIO(audio_bytes)
     audio_buffer.name = _AUDIO_FILENAME_BY_MIME_TYPE.get(mime_type, "recording.webm")
 
@@ -225,6 +275,191 @@ def _validate_component_parameters(
         )
 
 
+def _normalize_image_file_type(value: Any) -> Optional[str]:
+    if not isinstance(value, str):
+        return None
+
+    normalized_value = value.strip().lower()
+    if normalized_value in {"jpg", "jpeg"}:
+        return "jpeg"
+    if normalized_value in {"png", "gif", "webp"}:
+        return normalized_value
+    return None
+
+
+def _detect_image_file_type(data: bytes) -> Optional[str]:
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def _validate_file_data(
+    value: Any,
+    *,
+    accepted_file_types: List[str],
+    max_file_size_bytes: int,
+) -> Optional[Dict[str, Any]]:
+    if not isinstance(value, dict):
+        return None
+
+    name = value.get("name")
+    mime_type = value.get("type")
+    declared_size = value.get("size")
+    encoded_data = value.get("data")
+    if (
+        not isinstance(name, str)
+        or not name
+        or not isinstance(mime_type, str)
+        or not isinstance(declared_size, int)
+        or isinstance(declared_size, bool)
+        or declared_size < 0
+        or declared_size > max_file_size_bytes
+        or not isinstance(encoded_data, str)
+        or not encoded_data.startswith("data:")
+    ):
+        return None
+
+    file_extension = name.rpartition(".")[2]
+    normalized_file_type = _normalize_image_file_type(file_extension)
+    normalized_accepted_types = {
+        normalized_type
+        for file_type in accepted_file_types
+        if (normalized_type := _normalize_image_file_type(file_type)) is not None
+    }
+    if (
+        normalized_file_type is None
+        or normalized_file_type not in normalized_accepted_types
+    ):
+        return None
+
+    try:
+        decoded_data, _ = _decode_base64_data(encoded_data, max_file_size_bytes)
+    except ValueError:
+        return None
+
+    if (
+        len(decoded_data) != declared_size
+        or _detect_image_file_type(decoded_data) != normalized_file_type
+    ):
+        return None
+
+    return {
+        "name": name,
+        "type": _IMAGE_MIME_TYPE_BY_FILE_TYPE[normalized_file_type],
+        "size": len(decoded_data),
+        "data": encoded_data,
+    }
+
+
+def _is_valid_audio_metadata(
+    value: Any,
+    *,
+    enable_voice_input: bool,
+    voice_recognition_method: str,
+    voice_language: str,
+    max_recording_time: int,
+) -> bool:
+    if value is None:
+        return True
+    if not enable_voice_input or not isinstance(value, dict):
+        return False
+
+    used_voice_input = value.get("used_voice_input")
+    transcription_method = value.get("transcription_method")
+    recording_duration = value.get("recording_duration")
+    language = value.get("language")
+    if (
+        used_voice_input is not True
+        or transcription_method != voice_recognition_method
+        or not isinstance(recording_duration, (int, float))
+        or isinstance(recording_duration, bool)
+        or not 0 <= recording_duration <= max_recording_time
+        or language != voice_language
+    ):
+        return False
+
+    confidence = value.get("confidence")
+    return confidence is None or (
+        isinstance(confidence, (int, float))
+        and not isinstance(confidence, bool)
+        and 0 <= confidence <= 1
+    )
+
+
+def _get_utf16_length(value: str) -> int:
+    return sum(2 if ord(character) > 0xFFFF else 1 for character in value)
+
+
+def _validate_component_value(
+    value: Any,
+    *,
+    max_chars: Optional[int],
+    disabled: bool,
+    accepted_file_types: List[str],
+    max_file_size_mb: int,
+    max_files: int,
+    enable_voice_input: bool,
+    voice_recognition_method: str,
+    voice_language: str,
+    max_recording_time: int,
+) -> Optional[Dict[str, Any]]:
+    if disabled or not isinstance(value, dict):
+        return None
+
+    text = value.get("text")
+    files = value.get("files")
+    audio_metadata = value.get("audio_metadata")
+    if (
+        not isinstance(text, str)
+        or (max_chars is not None and _get_utf16_length(text) > max_chars)
+        or not isinstance(files, list)
+        or len(files) > max_files
+        or not _is_valid_audio_metadata(
+            audio_metadata,
+            enable_voice_input=enable_voice_input,
+            voice_recognition_method=voice_recognition_method,
+            voice_language=voice_language,
+            max_recording_time=max_recording_time,
+        )
+    ):
+        return None
+
+    max_file_size_bytes = max_file_size_mb * 1024 * 1024
+    validated_files = []
+    for file_data in files:
+        validated_file = _validate_file_data(
+            file_data,
+            accepted_file_types=accepted_file_types,
+            max_file_size_bytes=max_file_size_bytes,
+        )
+        if validated_file is None:
+            return None
+        validated_files.append(validated_file)
+
+    validated_audio_metadata = None
+    if audio_metadata is not None:
+        validated_audio_metadata = {
+            "used_voice_input": audio_metadata["used_voice_input"],
+            "transcription_method": audio_metadata["transcription_method"],
+            "recording_duration": audio_metadata["recording_duration"],
+            "language": audio_metadata["language"],
+        }
+        if audio_metadata.get("confidence") is not None:
+            validated_audio_metadata["confidence"] = audio_metadata["confidence"]
+
+    return {
+        "text": text,
+        "files": validated_files,
+        "audio_metadata": validated_audio_metadata,
+    }
+
+
 def multimodal_chat_input(
     placeholder: str = "Type your message here...",
     max_chars: Optional[int] = None,
@@ -258,7 +493,7 @@ def multimodal_chat_input(
         List of acceptable file extensions (e.g., ["jpg", "png", "gif"])
         Defaults to all image file types
     max_file_size_mb : int
-        Maximum file size in MB
+        Maximum decoded file size in MB. The limit is revalidated on the Python side.
     max_files : int
         Maximum number of uploaded files
     enable_voice_input : bool
@@ -271,7 +506,8 @@ def multimodal_chat_input(
     voice_language : str
         Voice recognition language (e.g., "ja-JP", "en-US")
     max_recording_time : int
-        Maximum recording time in seconds
+        Maximum recording time in seconds. For Whisper transcription, the Python-side
+        audio size limit is the greater of 1 MiB or 64 KiB per configured second.
     key : str, optional
         Unique key for the component
 
@@ -283,10 +519,10 @@ def multimodal_chat_input(
             "text": str,                    # Input text (including voice-to-text conversion results)
             "files": [                      # Uploaded files
                 {
-                    "name": str,            # File name
-                    "type": str,            # MIME type
-                    "size": int,            # File size in bytes
-                    "data": str             # base64 encoded file data
+                    "name": str,            # Untrusted client-provided file name
+                    "type": str,            # MIME type derived from verified content
+                    "size": int,            # Verified decoded file size in bytes
+                    "data": str             # data:<mime>;base64,... URL
                 }
             ],
             "audio_metadata": {             # Voice input metadata
@@ -297,6 +533,11 @@ def multimodal_chat_input(
                 "language": str                     # Voice recognition language used
             }
         }
+
+        The Python wrapper revalidates the result schema, file count, decoded sizes,
+        allowed extensions, and image signatures. The entire submission is discarded
+        when validation fails. Treat ``name`` as untrusted input, especially before
+        displaying it or using it as a filesystem path.
     """
 
     _validate_component_parameters(
@@ -363,7 +604,11 @@ def multimodal_chat_input(
         if processed_request == request_fingerprint:
             return None
 
-        if voice_recognition_method != "openai_whisper":
+        if (
+            disabled
+            or not enable_voice_input
+            or voice_recognition_method != "openai_whisper"
+        ):
             _set_transcription_feedback(
                 processed_request_key=processed_request_key,
                 request_fingerprint=request_fingerprint,
@@ -386,10 +631,15 @@ def multimodal_chat_input(
             st.rerun()
 
         try:
+            audio_data = transcription_request.get("audio_data")
+            if not isinstance(audio_data, str):
+                raise ValueError("audio_data is invalid")
+
             transcription_text = _transcribe_audio(
-                audio_data=str(transcription_request.get("audio_data", "")),
-                language=str(transcription_request.get("language", voice_language)),
+                audio_data=audio_data,
+                language=voice_language,
                 openai_api_key=openai_api_key,
+                max_recording_time=max_recording_time,
             )
         except Exception as exc:
             _LOGGER.exception("Voice transcription failed")
@@ -418,17 +668,27 @@ def multimodal_chat_input(
         # Compare with previous value (including timestamp to allow duplicate content)
         last_value = st.session_state.get(last_value_key, None)
 
-        # Return only when value has changed (timestamp ensures uniqueness)
-        if component_value != last_value:
-            st.session_state[last_value_key] = component_value
+        if component_value == last_value:
+            return None
 
-            # Remove internal timestamp before returning to user
-            result: Dict[str, Any] = component_value.copy()
-            if "_timestamp" in result:
-                del result["_timestamp"]
-            return result
+        result = _validate_component_value(
+            component_value,
+            max_chars=max_chars,
+            disabled=disabled,
+            accepted_file_types=accepted_file_types,
+            max_file_size_mb=max_file_size_mb,
+            max_files=max_files,
+            enable_voice_input=enable_voice_input,
+            voice_recognition_method=voice_recognition_method,
+            voice_language=voice_language,
+            max_recording_time=max_recording_time,
+        )
+        if result is None:
+            _LOGGER.warning("Discarded an invalid multimodal component value")
+            return None
 
-        # Return None if same value
-        return None
+        # The timestamp makes legitimate duplicate submissions unique.
+        st.session_state[last_value_key] = component_value
+        return result
 
     return None
