@@ -406,6 +406,28 @@ def test_validate_component_value_rejects_invalid_or_oversized_text():
     )
 
 
+def _png_file_of_size(size: int, name: str = "image.png"):
+    payload = b"\x89PNG\r\n\x1a\n" + b"a" * (size - 8)
+    return _file_data(
+        name=name,
+        size=len(payload),
+        data="data:image/png;base64," + base64.b64encode(payload).decode("ascii"),
+    )
+
+
+def test_validate_component_value_rejects_excessive_total_upload_size():
+    first_file = _png_file_of_size(8 * 1024 * 1024, "one.png")
+    second_file = _png_file_of_size(8 * 1024 * 1024, "two.png")
+
+    assert (
+        _validate_component_value(
+            _component_value(files=[first_file, second_file]),
+            **_component_validation_params(max_file_size_mb=10),
+        )
+        is None
+    )
+
+
 def test_validate_component_value_rejects_invalid_or_excess_files():
     params = _component_validation_params(max_files=1)
 

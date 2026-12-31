@@ -113,6 +113,8 @@ multimodal_chat_input(
   they are returned. Python verifies the result schema, file count, decoded size,
   allowed extension, and image signature. A failed check discards the entire submission.
   Returned `files[].data` values are rebuilt as `data:<verified-mime>;base64,...` URLs.
+  The combined decoded size of all returned files is limited to 15 MiB so the encoded
+  payload stays within Streamlit's default widget-state limit.
 - Displayed filenames are sanitized before rendering in the UI.
 - Returned file names are sanitized to a basename and length-limited, but they still
   originate from the client. Do not use them as filesystem paths without

@@ -20,6 +20,7 @@ _DEFAULT_MAX_FILES = 5
 _MAX_FILE_SIZE_MB_LIMIT = 20
 _MAX_FILES_LIMIT = 10
 _MAX_CHARS_LIMIT = 100_000
+_MAX_TOTAL_UPLOAD_BYTES = 15 * 1024 * 1024
 _MIN_RECORDING_TIME = 1
 _MAX_RECORDING_TIME = 300
 _AUDIO_BYTES_PER_SECOND_LIMIT = 64 * 1024
@@ -521,6 +522,12 @@ def _validate_component_value(
         if validated_file is None:
             return None
         validated_files.append(validated_file)
+
+    if (
+        sum(file_data["size"] for file_data in validated_files)
+        > _MAX_TOTAL_UPLOAD_BYTES
+    ):
+        return None
 
     validated_audio_metadata = None
     if audio_metadata is not None:
