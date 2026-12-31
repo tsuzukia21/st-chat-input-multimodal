@@ -87,10 +87,10 @@ pytest>=7.0
 pytest-cov>=4.0
 ```
 
-Run tests with: `pytest`
+Run tests with: `uv run pytest`
 
 ## Build Process
 
 1. **Frontend build**: `npm run build` creates optimized bundle in `frontend/build/`
-2. **Python packaging**: `setup.py` includes frontend build via `include_package_data=True`
+2. **Python packaging**: `pyproject.toml` includes frontend build via package data
 3. **Distribution**: Component loads from `frontend/build/` when `_RELEASE = True`

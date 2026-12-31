@@ -169,7 +169,7 @@ if st.session_state.chat_history:
                         base64_data = file['data'].split(',')[1] if ',' in file['data'] else file['data']
                         image_bytes = base64.b64decode(base64_data)
                         st.image(image_bytes, caption=file['name'], width=200)
-                    except:
+                    except Exception:
                         st.write(f"📎 {file['name']}")
             
             # 音声入力情報を表示
