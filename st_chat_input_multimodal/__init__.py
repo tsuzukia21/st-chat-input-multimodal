@@ -148,6 +148,11 @@ def _decode_base64_data(data: str, max_size_bytes: int) -> Tuple[bytes, Optional
     return decoded_data, mime_type
 
 
+def _build_data_url(mime_type: str, data: bytes) -> str:
+    encoded_data = base64.b64encode(data).decode("ascii")
+    return f"data:{mime_type};base64,{encoded_data}"
+
+
 def _decode_audio_data(
     audio_data: str,
     max_size_bytes: int = _MAX_RECORDING_TIME * _AUDIO_BYTES_PER_SECOND_LIMIT,
@@ -349,11 +354,12 @@ def _validate_file_data(
     ):
         return None
 
+    verified_mime_type = _IMAGE_MIME_TYPE_BY_FILE_TYPE[normalized_file_type]
     return {
         "name": name,
-        "type": _IMAGE_MIME_TYPE_BY_FILE_TYPE[normalized_file_type],
+        "type": verified_mime_type,
         "size": len(decoded_data),
-        "data": encoded_data,
+        "data": _build_data_url(verified_mime_type, decoded_data),
     }
 
 
@@ -522,7 +528,7 @@ def multimodal_chat_input(
                     "name": str,            # Untrusted client-provided file name
                     "type": str,            # MIME type derived from verified content
                     "size": int,            # Verified decoded file size in bytes
-                    "data": str             # data:<mime>;base64,... URL
+                    "data": str             # data:<verified-mime>;base64,... URL
                 }
             ],
             "audio_metadata": {             # Voice input metadata

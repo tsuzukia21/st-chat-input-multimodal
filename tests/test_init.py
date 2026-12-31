@@ -424,6 +424,25 @@ def test_validate_component_value_enforces_accepted_file_types():
     )
 
 
+def test_validate_file_data_rewrites_data_url_with_verified_mime_type():
+    mismatched_file = _file_data(
+        type="text/html",
+        data="data:text/html;base64," + base64.b64encode(_PNG_BYTES).decode("ascii"),
+    )
+
+    result = _validate_file_data(
+        mismatched_file,
+        accepted_file_types=["png"],
+        max_file_size_bytes=1024,
+    )
+
+    assert result is not None
+    assert result["type"] == "image/png"
+    assert result["data"] == (
+        "data:image/png;base64," + base64.b64encode(_PNG_BYTES).decode("ascii")
+    )
+
+
 def test_validate_file_data_enforces_actual_decoded_size_limit():
     assert (
         _validate_file_data(

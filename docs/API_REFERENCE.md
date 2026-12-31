@@ -111,6 +111,7 @@ multimodal_chat_input(
 - Uploaded files are checked in the browser and revalidated by the Python wrapper before
   they are returned. Python verifies the result schema, file count, decoded size,
   allowed extension, and image signature. A failed check discards the entire submission.
+  Returned `files[].data` values are rebuilt as `data:<verified-mime>;base64,...` URLs.
 - Displayed filenames are sanitized before rendering in the UI.
 - File names remain untrusted client input. Do not use them as filesystem paths without
   application-specific validation and sanitization.
