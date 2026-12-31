@@ -118,6 +118,8 @@ multimodal_chat_input(
   application-specific validation.
 - Whisper audio is strictly Base64-decoded with a Python-side limit of the greater of
   1 MiB or 64 KiB per configured second of `max_recording_time`.
+  The decoded bytes must match a supported audio signature (`webm`, `wav`, `ogg`,
+  `mp4`/`m4a`, or `mp3`), and any declared MIME type must agree with that signature.
 - Runtime transcription failures are converted into user-safe inline messages.
 
 #### 3.2  Return schema

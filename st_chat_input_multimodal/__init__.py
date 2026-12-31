@@ -41,6 +41,13 @@ _AUDIO_FILENAME_BY_MIME_TYPE = {
     "audio/x-m4a": "recording.m4a",
     "audio/x-wav": "recording.wav",
 }
+_AUDIO_MIME_TYPE_ALIASES = {
+    "audio/m4a": "audio/mp4",
+    "audio/mp3": "audio/mpeg",
+    "audio/wave": "audio/wav",
+    "audio/x-m4a": "audio/mp4",
+    "audio/x-wav": "audio/wav",
+}
 _TRANSCRIPTION_NOT_AVAILABLE_MESSAGE = (
     "Voice transcription is not available in this app."
 )
@@ -155,6 +162,41 @@ def _build_data_url(mime_type: str, data: bytes) -> str:
     return f"data:{mime_type};base64,{encoded_data}"
 
 
+def _normalize_audio_mime_type(mime_type: Optional[str]) -> Optional[str]:
+    if not mime_type:
+        return None
+
+    normalized_mime_type = mime_type.split(";", 1)[0].strip().lower()
+    canonical_mime_type = _AUDIO_MIME_TYPE_ALIASES.get(
+        normalized_mime_type, normalized_mime_type
+    )
+    if canonical_mime_type in {
+        "audio/mp4",
+        "audio/mpeg",
+        "audio/ogg",
+        "audio/wav",
+        "audio/webm",
+    }:
+        return canonical_mime_type
+    return None
+
+
+def _detect_audio_mime_type(data: bytes) -> Optional[str]:
+    if data.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if data.startswith(b"OggS"):
+        return "audio/ogg"
+    if len(data) >= 8 and data[4:8] == b"ftyp":
+        return "audio/mp4"
+    if data.startswith(b"ID3") or (
+        len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0
+    ):
+        return "audio/mpeg"
+    return None
+
+
 def _decode_audio_data(
     audio_data: str,
     max_size_bytes: int = _MAX_RECORDING_TIME * _AUDIO_BYTES_PER_SECOND_LIMIT,
@@ -167,7 +209,14 @@ def _decode_audio_data(
     except ValueError as exc:
         raise ValueError("audio_data is invalid") from exc
 
-    return audio_bytes, mime_type or "audio/webm"
+    detected_mime_type = _detect_audio_mime_type(audio_bytes)
+    declared_mime_type = _normalize_audio_mime_type(mime_type)
+    if detected_mime_type is None:
+        raise ValueError("audio_data is invalid")
+    if mime_type is not None and declared_mime_type != detected_mime_type:
+        raise ValueError("audio_data is invalid")
+
+    return audio_bytes, detected_mime_type
 
 
 def _transcribe_audio(

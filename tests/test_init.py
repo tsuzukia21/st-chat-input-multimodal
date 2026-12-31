@@ -116,26 +116,41 @@ def test_validate_invalid_voice_recognition_method():
 # --- _decode_audio_data ---
 
 
+_WEBM_BYTES = b"\x1a\x45\xdf\xa3" + b"webm audio"
+_MP4_BYTES = b"\x00\x00\x00\x18ftypM4A " + b"audio"
+
+
 def test_decode_audio_data_empty_string():
     with pytest.raises(ValueError, match="audio_data is required"):
         _decode_audio_data("")
 
 
 def test_decode_audio_data_valid_base64_with_data_uri():
-    raw = b"hello audio"
-    encoded = base64.b64encode(raw).decode()
+    encoded = base64.b64encode(_MP4_BYTES).decode()
     data_uri = f"data:audio/mp4;base64,{encoded}"
     audio_bytes, mime_type = _decode_audio_data(data_uri)
-    assert audio_bytes == raw
+    assert audio_bytes == _MP4_BYTES
     assert mime_type == "audio/mp4"
 
 
 def test_decode_audio_data_valid_base64_without_data_uri():
-    raw = b"raw audio bytes"
-    encoded = base64.b64encode(raw).decode()
+    encoded = base64.b64encode(_WEBM_BYTES).decode()
     audio_bytes, mime_type = _decode_audio_data(encoded)
-    assert audio_bytes == raw
-    assert mime_type == "audio/webm"  # default
+    assert audio_bytes == _WEBM_BYTES
+    assert mime_type == "audio/webm"
+
+
+def test_decode_audio_data_rejects_mismatched_or_unknown_audio():
+    encoded_text = base64.b64encode(b"hello audio").decode()
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data(f"data:audio/mp4;base64,{encoded_text}")
+
+    encoded_webm = base64.b64encode(_WEBM_BYTES).decode()
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data(f"data:audio/mp4;base64,{encoded_webm}")
+
+    with pytest.raises(ValueError, match="audio_data is invalid"):
+        _decode_audio_data(f"data:text/plain;base64,{encoded_webm}")
 
 
 def test_decode_audio_data_invalid_base64():
@@ -159,12 +174,13 @@ def test_decode_audio_data_uses_strict_base64_validation():
 
 
 def test_decode_audio_data_enforces_decoded_size_limit():
-    raw = b"1234"
-    encoded = base64.b64encode(raw).decode()
+    encoded = base64.b64encode(_WEBM_BYTES).decode()
 
-    assert _decode_audio_data(encoded, max_size_bytes=len(raw))[0] == raw
+    assert (
+        _decode_audio_data(encoded, max_size_bytes=len(_WEBM_BYTES))[0] == _WEBM_BYTES
+    )
     with pytest.raises(ValueError, match="audio_data is invalid"):
-        _decode_audio_data(encoded, max_size_bytes=len(raw) - 1)
+        _decode_audio_data(encoded, max_size_bytes=len(_WEBM_BYTES) - 1)
 
 
 def test_get_max_audio_size_bytes_uses_minimum_and_recording_time():
