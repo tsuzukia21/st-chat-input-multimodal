@@ -397,6 +397,9 @@ def test_validate_component_value_rejects_invalid_or_excess_files():
         None,
         {},
         _file_data(name=1),
+        _file_data(name=""),
+        _file_data(name=".."),
+        _file_data(name="a" * 256 + ".png"),
         _file_data(type=1),
         _file_data(size=True),
         _file_data(size=len(_PNG_BYTES) + 1),
@@ -422,6 +425,17 @@ def test_validate_component_value_enforces_accepted_file_types():
         )
         is None
     )
+
+
+def test_validate_file_data_sanitizes_returned_file_name():
+    result = _validate_file_data(
+        _file_data(name="../folder/photo.png"),
+        accepted_file_types=["png"],
+        max_file_size_bytes=1024,
+    )
+
+    assert result is not None
+    assert result["name"] == "photo.png"
 
 
 def test_validate_file_data_rewrites_data_url_with_verified_mime_type():

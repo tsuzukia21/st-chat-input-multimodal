@@ -113,8 +113,9 @@ multimodal_chat_input(
   allowed extension, and image signature. A failed check discards the entire submission.
   Returned `files[].data` values are rebuilt as `data:<verified-mime>;base64,...` URLs.
 - Displayed filenames are sanitized before rendering in the UI.
-- File names remain untrusted client input. Do not use them as filesystem paths without
-  application-specific validation and sanitization.
+- Returned file names are sanitized to a basename and length-limited, but they still
+  originate from the client. Do not use them as filesystem paths without
+  application-specific validation.
 - Whisper audio is strictly Base64-decoded with a Python-side limit of the greater of
   1 MiB or 64 KiB per configured second of `max_recording_time`.
 - Runtime transcription failures are converted into user-safe inline messages.
@@ -126,7 +127,7 @@ multimodal_chat_input(
     "text": str,                     # user text (incl. speech-to-text)
     "files": [                       # uploaded files (optional)
         {
-            "name": str,             # untrusted client-provided name
+            "name": str,             # sanitized client-provided name
             "type": str,             # MIME derived from verified content
             "size": int,             # verified decoded bytes
             "data": str              # data:<mime>;base64,... URL

@@ -22,6 +22,8 @@ _MAX_RECORDING_TIME = 300
 _AUDIO_BYTES_PER_SECOND_LIMIT = 64 * 1024
 _MIN_AUDIO_SIZE_LIMIT_BYTES = 1024 * 1024
 _MAX_DATA_URL_HEADER_LENGTH = 256
+_MAX_FILE_NAME_LENGTH = 255
+_UNSAFE_FILE_NAME_CHARS = set('<>:"|?*')
 _TRANSCRIPTION_REQUEST_TYPE = "transcription_request"
 _VALID_VOICE_RECOGNITION_METHODS = {"web_speech", "openai_whisper"}
 _IMAGE_MIME_TYPE_BY_FILE_TYPE = {
@@ -280,6 +282,21 @@ def _validate_component_parameters(
         )
 
 
+def _sanitize_file_name(value: Any) -> Optional[str]:
+    if not isinstance(value, str) or not value:
+        return None
+
+    basename = value.replace("\\", "/").rsplit("/", 1)[-1]
+    sanitized = "".join(
+        character
+        for character in basename
+        if character.isprintable() and character not in _UNSAFE_FILE_NAME_CHARS
+    ).strip(" .")
+    if not sanitized or len(sanitized) > _MAX_FILE_NAME_LENGTH:
+        return None
+    return sanitized
+
+
 def _normalize_image_file_type(value: Any) -> Optional[str]:
     if not isinstance(value, str):
         return None
@@ -313,13 +330,12 @@ def _validate_file_data(
     if not isinstance(value, dict):
         return None
 
-    name = value.get("name")
+    name = _sanitize_file_name(value.get("name"))
     mime_type = value.get("type")
     declared_size = value.get("size")
     encoded_data = value.get("data")
     if (
-        not isinstance(name, str)
-        or not name
+        name is None
         or not isinstance(mime_type, str)
         or not isinstance(declared_size, int)
         or isinstance(declared_size, bool)
@@ -525,7 +541,7 @@ def multimodal_chat_input(
             "text": str,                    # Input text (including voice-to-text conversion results)
             "files": [                      # Uploaded files
                 {
-                    "name": str,            # Untrusted client-provided file name
+                    "name": str,            # Sanitized client-provided file name
                     "type": str,            # MIME type derived from verified content
                     "size": int,            # Verified decoded file size in bytes
                     "data": str             # data:<verified-mime>;base64,... URL
@@ -542,8 +558,9 @@ def multimodal_chat_input(
 
         The Python wrapper revalidates the result schema, file count, decoded sizes,
         allowed extensions, and image signatures. The entire submission is discarded
-        when validation fails. Treat ``name`` as untrusted input, especially before
-        displaying it or using it as a filesystem path.
+        when validation fails. Returned file names are sanitized, but they still
+        originate from the client and should not be used as filesystem paths
+        without application-specific checks.
     """
 
     _validate_component_parameters(
