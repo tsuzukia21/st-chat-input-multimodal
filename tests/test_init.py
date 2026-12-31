@@ -9,6 +9,7 @@ from st_chat_input_multimodal import (
     _get_max_audio_size_bytes,
     _get_transcription_error_message,
     _get_transcription_request,
+    _get_bottom_container,
     _get_transcription_request_fingerprint,
     _is_transcription_rate_limited,
     _is_positive_integer,
@@ -339,6 +340,29 @@ def test_fingerprint_without_request_id_or_audio_data():
 def test_build_session_state_key():
     result = _build_session_state_key("my_key", "suffix")
     assert result == "_st_chat_input_multimodal_suffix_my_key"
+
+
+def test_get_bottom_container_prefers_public_api(monkeypatch):
+    public_bottom = object()
+    legacy_bottom = object()
+    monkeypatch.setattr(
+        "st_chat_input_multimodal.st.bottom", public_bottom, raising=False
+    )
+    monkeypatch.setattr(
+        "st_chat_input_multimodal.st._bottom", legacy_bottom, raising=False
+    )
+
+    assert _get_bottom_container() is public_bottom
+
+
+def test_get_bottom_container_falls_back_to_legacy_api(monkeypatch):
+    legacy_bottom = object()
+    monkeypatch.delattr("st_chat_input_multimodal.st.bottom", raising=False)
+    monkeypatch.setattr(
+        "st_chat_input_multimodal.st._bottom", legacy_bottom, raising=False
+    )
+
+    assert _get_bottom_container() is legacy_bottom
 
 
 # --- defensive component value validation ---

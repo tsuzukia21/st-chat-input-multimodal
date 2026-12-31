@@ -79,7 +79,7 @@ Set `_RELEASE = False` in `__init__.py:10` to develop frontend with hot reload. 
 ### Component Lifecycle
 - Uses Streamlit session state to track previous values
 - Returns data only once when submitted (like `st.chat_input`)
-- Automatic bottom positioning via `st._bottom`
+- Automatic bottom positioning via `st.bottom`, with `st._bottom` as a fallback
 
 ## Testing
 

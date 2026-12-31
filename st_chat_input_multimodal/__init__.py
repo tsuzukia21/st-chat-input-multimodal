@@ -103,6 +103,13 @@ def _build_session_state_key(key: str, suffix: str) -> str:
     return f"_st_chat_input_multimodal_{suffix}_{key}"
 
 
+def _get_bottom_container() -> Any:
+    bottom_container = getattr(st, "bottom", None)
+    if bottom_container is not None:
+        return bottom_container
+    return st._bottom
+
+
 def _get_transcription_request(value: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(value, dict):
         return None
@@ -690,8 +697,8 @@ def multimodal_chat_input(
         transcription_feedback_id_key, None
     )
 
-    # Always use st._bottom to fix to the bottom of the screen
-    with st._bottom:
+    # Pin the input to the bottom of the page, preferring the public API.
+    with _get_bottom_container():
         component_value = _component_func(
             placeholder=placeholder,
             max_chars=max_chars,
