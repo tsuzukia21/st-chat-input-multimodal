@@ -90,8 +90,14 @@ function MultimodalChatInput({
 
   const handleVoiceTextUpdate = useCallback((text: string) => {
     clearError()
-    setInputText(prev => prev + text)
-  }, [clearError])
+    setInputText(prev => {
+      const nextText = prev + text
+      if (maxChars && nextText.length > maxChars) {
+        return nextText.slice(0, maxChars)
+      }
+      return nextText
+    })
+  }, [clearError, maxChars])
 
   // File upload hook
   const {

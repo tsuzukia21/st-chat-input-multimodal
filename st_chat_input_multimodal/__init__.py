@@ -66,6 +66,9 @@ _TRANSCRIPTION_FALLBACK_MESSAGE = "Voice transcription failed. Please try again.
 _TRANSCRIPTION_RATE_LIMIT_MESSAGE = (
     "Voice transcription is temporarily limited. Please wait and try again."
 )
+_INVALID_SUBMISSION_MESSAGE = (
+    "The message could not be sent. Check the text length and attached files."
+)
 _TRANSCRIPTION_MIN_INTERVAL_SECONDS = 2.0
 _TRANSCRIPTION_MAX_REQUESTS_PER_SESSION = 30
 _TRANSCRIPTION_INVALID_AUDIO_STATUS_CODES = {400, 413, 415, 422}
@@ -681,6 +684,7 @@ def multimodal_chat_input(
 
     # Key to track previous value
     last_value_key = f"_last_multimodal_value_{key}"
+    discarded_value_key = _build_session_state_key(key, "discarded_value")
     transcription_result_key = _build_session_state_key(key, "transcription_result")
     transcription_error_key = _build_session_state_key(key, "transcription_error")
     transcription_feedback_id_key = _build_session_state_key(
@@ -835,6 +839,9 @@ def multimodal_chat_input(
         )
         if result is None:
             _LOGGER.warning("Discarded an invalid multimodal component value")
+            if st.session_state.get(discarded_value_key) != component_value:
+                st.session_state[discarded_value_key] = component_value
+                st.warning(_INVALID_SUBMISSION_MESSAGE)
             return None
 
         # The timestamp makes legitimate duplicate submissions unique.
