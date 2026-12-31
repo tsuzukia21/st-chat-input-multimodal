@@ -7,7 +7,7 @@ name = "st-chat-input-multimodal"
 dynamic = ["version"]
 description = "Streamlit multimodal chat input component with text, image, and voice support"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "tsuzukia21" }]
 license = "MIT"
 license-files = ["LICENSE"]
@@ -17,7 +17,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -25,7 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "openai>=1.0",
-    "streamlit>=1.2",
+    "streamlit>=1.57",
 ]
 
 [project.urls]
@@ -56,7 +55,7 @@ version = { file = ["VERSION"] }
 
 [tool.black]
 line-length = 88
-target-version = ['py310']
+target-version = ['py311']
 include = '\.pyi?$'
 exclude = '''
 /(
@@ -74,7 +73,7 @@ exclude = '''
 '''
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
