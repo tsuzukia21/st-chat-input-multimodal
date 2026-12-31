@@ -9,6 +9,7 @@
 A multimodal chat input component for Streamlit that supports text input, image upload, and voice input.
 
 > **Note**: Voice and image features require HTTPS or localhost environment to function properly.
+> `web_speech` sends audio through the browser's speech service. Use `openai_whisper`, or leave voice input disabled, when the recording should stay on the app's own transcription path.
 
 ## Features
 
@@ -170,7 +171,7 @@ if st.session_state.chat_history:
                         base64_data = file['data'].split(',')[1] if ',' in file['data'] else file['data']
                         image_bytes = base64.b64decode(base64_data)
                         st.image(image_bytes, caption=file['name'], width=200)
-                    except:
+                    except Exception:
                         st.write(f"📎 {file['name']}")
             
             # Display voice input information

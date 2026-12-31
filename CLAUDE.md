@@ -13,19 +13,16 @@ This is a Streamlit multimodal chat input component that supports text, image up
 
 ### Python Package
 ```bash
-# Install in development mode
-pip install -e .
+# Install the locked development environment
+uv sync
 
-# Install with development dependencies
-pip install -e ".[dev]"
-
-# Run tests (if available)
-pytest
+# Run tests
+uv run pytest
 
 # Code formatting and linting
-black .
-flake8 .
-mypy .
+uv run black .
+uv run flake8 .
+uv run mypy st_chat_input_multimodal/
 ```
 
 ### Frontend Development
@@ -69,6 +66,7 @@ Set `_RELEASE = False` in `__init__.py:10` to develop frontend with hot reload. 
 - Supports Web Speech API (`web_speech`) and OpenAI Whisper API (`openai_whisper`)
 - Language configuration via `voice_language` parameter
 - Requires HTTPS or localhost for Web Speech API
+- `web_speech` sends audio through the browser speech service
 
 ### File Upload
 - Drag & drop, button click, and Ctrl+V clipboard paste

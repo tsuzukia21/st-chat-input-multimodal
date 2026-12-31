@@ -30,7 +30,7 @@ if result:
         st.write(f"Message: {result['text']}")
     
     # Display voice input information
-    if result['audio_metadata']['used_voice_input']:
+    if result.get('audio_metadata') and result['audio_metadata']['used_voice_input']:
         st.write(f"Recognition method: {result['audio_metadata']['transcription_method']}")
         st.write(f"Recording time: {result['audio_metadata']['recording_duration']} seconds")
     
