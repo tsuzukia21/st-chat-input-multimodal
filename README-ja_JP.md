@@ -115,7 +115,7 @@ result = multimodal_chat_input(
 )
 ```
 
-`max_chars`、`max_file_size_mb`、`max_files` は正の整数である必要があります。`max_recording_time` は `1` から `300` の範囲、`voice_recognition_method` は `"web_speech"` または `"openai_whisper"` のみ指定できます。
+`max_chars` は `100000` 以下、`max_file_size_mb` は `20` 以下、`max_files` は `10` 以下の正の整数である必要があります。`max_recording_time` は `1` から `300` の範囲、`voice_recognition_method` は `"web_speech"` または `"openai_whisper"` のみ指定できます。
 アップロード画像はブラウザ側で検証され、Pythonラッパーから返却される前にも再検証されます。
 サーバー側では返却値の構造、ファイル数、デコード後のサイズ、許可拡張子、画像シグネチャを確認し、
 不正な送信は全体を破棄します。`files[].data` は `data:<mime>;base64,...` 形式のURLです。

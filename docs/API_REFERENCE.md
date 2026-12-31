@@ -103,9 +103,10 @@ multimodal_chat_input(
 
 #### 3.1.1  Validation and runtime rules
 
-- `max_chars` must be `None` or a positive integer.
-- `max_file_size_mb` must be a positive integer.
-- `max_files` must be a positive integer.
+- `max_chars` must be `None` or a positive integer up to `100000`. When omitted,
+  submissions longer than `100000` characters are discarded.
+- `max_file_size_mb` must be a positive integer up to `20`.
+- `max_files` must be a positive integer up to `10`.
 - `max_recording_time` must be between `1` and `300`.
 - `voice_recognition_method` must be `"web_speech"` or `"openai_whisper"`.
 - Uploaded files are checked in the browser and revalidated by the Python wrapper before

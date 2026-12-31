@@ -79,6 +79,8 @@ def test_validate_invalid_max_chars():
         _validate_component_parameters(**_valid_params(max_chars=-1))
     with pytest.raises(ValueError, match="max_chars"):
         _validate_component_parameters(**_valid_params(max_chars=True))
+    with pytest.raises(ValueError, match="max_chars"):
+        _validate_component_parameters(**_valid_params(max_chars=100_001))
 
 
 def test_validate_invalid_max_file_size_mb():
@@ -86,6 +88,8 @@ def test_validate_invalid_max_file_size_mb():
         _validate_component_parameters(**_valid_params(max_file_size_mb=0))
     with pytest.raises(ValueError, match="max_file_size_mb"):
         _validate_component_parameters(**_valid_params(max_file_size_mb=-1))
+    with pytest.raises(ValueError, match="max_file_size_mb"):
+        _validate_component_parameters(**_valid_params(max_file_size_mb=21))
 
 
 def test_validate_invalid_max_files():
@@ -93,6 +97,8 @@ def test_validate_invalid_max_files():
         _validate_component_parameters(**_valid_params(max_files=0))
     with pytest.raises(ValueError, match="max_files"):
         _validate_component_parameters(**_valid_params(max_files=-5))
+    with pytest.raises(ValueError, match="max_files"):
+        _validate_component_parameters(**_valid_params(max_files=11))
 
 
 def test_validate_invalid_max_recording_time():
@@ -391,6 +397,13 @@ def test_validate_component_value_rejects_invalid_or_oversized_text():
     assert _validate_component_value(_component_value(text="abc"), **params) is None
     assert _validate_component_value(_component_value(text="😀"), **params) is not None
     assert _validate_component_value(_component_value(text="😀a"), **params) is None
+    assert (
+        _validate_component_value(
+            _component_value(text="a" * 100_001),
+            **_component_validation_params(max_chars=None),
+        )
+        is None
+    )
 
 
 def test_validate_component_value_rejects_invalid_or_excess_files():

@@ -17,6 +17,9 @@ _RELEASE = True
 
 _DEFAULT_ACCEPTED_FILE_TYPES = ["jpg", "jpeg", "png", "gif", "webp"]
 _DEFAULT_MAX_FILES = 5
+_MAX_FILE_SIZE_MB_LIMIT = 20
+_MAX_FILES_LIMIT = 10
+_MAX_CHARS_LIMIT = 100_000
 _MIN_RECORDING_TIME = 1
 _MAX_RECORDING_TIME = 300
 _AUDIO_BYTES_PER_SECOND_LIMIT = 64 * 1024
@@ -306,14 +309,19 @@ def _validate_component_parameters(
     max_recording_time: int,
     voice_recognition_method: str,
 ) -> None:
-    if max_chars is not None and not _is_positive_integer(max_chars):
-        raise ValueError("max_chars must be a positive integer")
+    if max_chars is not None and (
+        not _is_positive_integer(max_chars) or max_chars > _MAX_CHARS_LIMIT
+    ):
+        raise ValueError("max_chars must be a positive integer up to 100000")
 
-    if not _is_positive_integer(max_file_size_mb):
-        raise ValueError("max_file_size_mb must be a positive integer")
+    if (
+        not _is_positive_integer(max_file_size_mb)
+        or max_file_size_mb > _MAX_FILE_SIZE_MB_LIMIT
+    ):
+        raise ValueError("max_file_size_mb must be a positive integer up to 20")
 
-    if not _is_positive_integer(max_files):
-        raise ValueError("max_files must be a positive integer")
+    if not _is_positive_integer(max_files) or max_files > _MAX_FILES_LIMIT:
+        raise ValueError("max_files must be a positive integer up to 10")
 
     if (
         not isinstance(max_recording_time, int)
@@ -486,9 +494,10 @@ def _validate_component_value(
     text = value.get("text")
     files = value.get("files")
     audio_metadata = value.get("audio_metadata")
+    effective_max_chars = max_chars if max_chars is not None else _MAX_CHARS_LIMIT
     if (
         not isinstance(text, str)
-        or (max_chars is not None and _get_utf16_length(text) > max_chars)
+        or _get_utf16_length(text) > effective_max_chars
         or not isinstance(files, list)
         or len(files) > max_files
         or not _is_valid_audio_metadata(
@@ -557,16 +566,18 @@ def multimodal_chat_input(
     placeholder : str
         Placeholder text for the input field
     max_chars : int, optional
-        Maximum character limit
+        Maximum character limit. Must be at most 100000. When omitted, submissions
+        longer than 100000 characters are discarded.
     disabled : bool
         Flag to disable the component
     accepted_file_types : list of str, optional
         List of acceptable file extensions (e.g., ["jpg", "png", "gif"])
         Defaults to all image file types
     max_file_size_mb : int
-        Maximum decoded file size in MB. The limit is revalidated on the Python side.
+        Maximum decoded file size in MB, up to 20. The limit is revalidated on the
+        Python side.
     max_files : int
-        Maximum number of uploaded files
+        Maximum number of uploaded files, up to 10
     enable_voice_input : bool
         Whether to enable voice input functionality
     voice_recognition_method : str

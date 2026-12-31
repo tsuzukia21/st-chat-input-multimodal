@@ -103,9 +103,10 @@ multimodal_chat_input(
 
 #### 3.1.1  バリデーションと実行時ルール
 
-- `max_chars` は `None` または正の整数である必要があります。
-- `max_file_size_mb` は正の整数である必要があります。
-- `max_files` は正の整数である必要があります。
+- `max_chars` は `None` または `100000` 以下の正の整数である必要があります。省略時も
+  `100000` 文字を超える送信は破棄されます。
+- `max_file_size_mb` は `20` 以下の正の整数である必要があります。
+- `max_files` は `10` 以下の正の整数である必要があります。
 - `max_recording_time` は `1` から `300` の範囲である必要があります。
 - `voice_recognition_method` は `"web_speech"` または `"openai_whisper"` のみ指定できます。
 - アップロードファイルはブラウザ側で検証され、Pythonラッパーから返却される前にも

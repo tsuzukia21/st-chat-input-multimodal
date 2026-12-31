@@ -117,7 +117,7 @@ result = multimodal_chat_input(
 )
 ```
 
-`max_chars`, `max_file_size_mb`, and `max_files` must be positive integers. `max_recording_time` must be between `1` and `300`, and `voice_recognition_method` must be either `"web_speech"` or `"openai_whisper"`.
+`max_chars` must be a positive integer up to `100000`, `max_file_size_mb` must be a positive integer up to `20`, and `max_files` must be a positive integer up to `10`. `max_recording_time` must be between `1` and `300`, and `voice_recognition_method` must be either `"web_speech"` or `"openai_whisper"`.
 Uploaded images are validated in the browser and revalidated by the Python wrapper
 before they are returned. The server-side checks cover the result schema, file count,
 decoded size, allowed extension, and image signature. Invalid submissions are discarded.
