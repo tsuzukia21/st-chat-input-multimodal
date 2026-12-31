@@ -124,6 +124,8 @@ decoded size, allowed extension, and image signature. Invalid submissions are di
 `files[].data` is a `data:<mime>;base64,...` URL. File names originate from the client
 and must be treated as untrusted, although the built-in preview sanitizes them before
 rendering.
+When `openai_whisper` is enabled, transcription requests are limited per session to
+reduce accidental API spend on public apps.
 
 ### Chat Usage
 

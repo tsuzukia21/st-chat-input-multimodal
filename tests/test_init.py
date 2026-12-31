@@ -10,6 +10,7 @@ from st_chat_input_multimodal import (
     _get_transcription_error_message,
     _get_transcription_request,
     _get_transcription_request_fingerprint,
+    _is_transcription_rate_limited,
     _is_positive_integer,
     _validate_component_value,
     _validate_file_data,
@@ -187,6 +188,25 @@ def test_decode_audio_data_enforces_decoded_size_limit():
     )
     with pytest.raises(ValueError, match="audio_data is invalid"):
         _decode_audio_data(encoded, max_size_bytes=len(_WEBM_BYTES) - 1)
+
+
+def test_transcription_rate_limit_enforces_interval_and_session_cap():
+    assert (
+        _is_transcription_rate_limited(now=10.0, last_request_at=None, request_count=0)
+        is False
+    )
+    assert (
+        _is_transcription_rate_limited(now=10.0, last_request_at=9.0, request_count=1)
+        is True
+    )
+    assert (
+        _is_transcription_rate_limited(now=12.0, last_request_at=9.0, request_count=1)
+        is False
+    )
+    assert (
+        _is_transcription_rate_limited(now=100.0, last_request_at=1.0, request_count=30)
+        is True
+    )
 
 
 def test_get_max_audio_size_bytes_uses_minimum_and_recording_time():

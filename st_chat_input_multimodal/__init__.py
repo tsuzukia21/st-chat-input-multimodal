@@ -3,6 +3,7 @@ import binascii
 import hashlib
 import logging
 import os
+import time
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -62,6 +63,11 @@ _TRANSCRIPTION_TEMPORARY_FAILURE_MESSAGE = (
     "Voice transcription is temporarily unavailable. Please try again."
 )
 _TRANSCRIPTION_FALLBACK_MESSAGE = "Voice transcription failed. Please try again."
+_TRANSCRIPTION_RATE_LIMIT_MESSAGE = (
+    "Voice transcription is temporarily limited. Please wait and try again."
+)
+_TRANSCRIPTION_MIN_INTERVAL_SECONDS = 2.0
+_TRANSCRIPTION_MAX_REQUESTS_PER_SESSION = 30
 _TRANSCRIPTION_INVALID_AUDIO_STATUS_CODES = {400, 413, 415, 422}
 _TRANSCRIPTION_NOT_AVAILABLE_STATUS_CODES = {401, 403, 404}
 _TRANSCRIPTION_TEMPORARY_STATUS_CODES = {408, 409, 429}
@@ -273,6 +279,22 @@ def _get_transcription_error_message(exc: Exception) -> str:
         return _TRANSCRIPTION_TEMPORARY_FAILURE_MESSAGE
 
     return _TRANSCRIPTION_FALLBACK_MESSAGE
+
+
+def _is_transcription_rate_limited(
+    *,
+    now: float,
+    last_request_at: Optional[float],
+    request_count: int,
+) -> bool:
+    if request_count >= _TRANSCRIPTION_MAX_REQUESTS_PER_SESSION:
+        return True
+    if (
+        last_request_at is not None
+        and now - last_request_at < _TRANSCRIPTION_MIN_INTERVAL_SECONDS
+    ):
+        return True
+    return False
 
 
 def _set_transcription_feedback(
@@ -658,6 +680,10 @@ def multimodal_chat_input(
         key, "transcription_feedback_id"
     )
     processed_request_key = _build_session_state_key(key, "processed_transcription")
+    transcription_count_key = _build_session_state_key(key, "transcription_count")
+    transcription_last_request_key = _build_session_state_key(
+        key, "transcription_last_request"
+    )
     transcription_result = st.session_state.pop(transcription_result_key, None)
     transcription_error = st.session_state.pop(transcription_error_key, None)
     transcription_feedback_id = st.session_state.pop(
@@ -719,6 +745,33 @@ def multimodal_chat_input(
                 transcription_error=_TRANSCRIPTION_NOT_AVAILABLE_MESSAGE,
             )
             st.rerun()
+
+        request_count = st.session_state.get(transcription_count_key, 0)
+        last_request_at = st.session_state.get(transcription_last_request_key)
+        if not isinstance(request_count, int) or isinstance(request_count, bool):
+            request_count = 0
+        if not isinstance(last_request_at, (int, float)) or isinstance(
+            last_request_at, bool
+        ):
+            last_request_at = None
+
+        if _is_transcription_rate_limited(
+            now=time.time(),
+            last_request_at=last_request_at,
+            request_count=request_count,
+        ):
+            _set_transcription_feedback(
+                processed_request_key=processed_request_key,
+                request_fingerprint=request_fingerprint,
+                transcription_result_key=transcription_result_key,
+                transcription_error_key=transcription_error_key,
+                transcription_feedback_id_key=transcription_feedback_id_key,
+                transcription_error=_TRANSCRIPTION_RATE_LIMIT_MESSAGE,
+            )
+            st.rerun()
+
+        st.session_state[transcription_count_key] = request_count + 1
+        st.session_state[transcription_last_request_key] = time.time()
 
         try:
             audio_data = transcription_request.get("audio_data")
