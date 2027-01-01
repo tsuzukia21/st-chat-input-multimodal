@@ -1,0 +1,8 @@
+# Streamlit discovers this manifest and serves frontend/build as component assets.
+[project]
+name = "st-chat-input-multimodal"
+version = "3.0.0"
+
+[[tool.streamlit.component.components]]
+name = "st_chat_input_multimodal"
+asset_dir = "frontend/build"

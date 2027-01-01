@@ -10,6 +10,7 @@ from st_chat_input_multimodal import (
     _get_transcription_error_message,
     _get_transcription_request,
     _get_bottom_container,
+    _get_component_trigger,
     _get_transcription_request_fingerprint,
     _is_transcription_rate_limited,
     _is_positive_integer,
@@ -332,6 +333,17 @@ def test_fingerprint_without_request_id_or_audio_data():
     expected = hashlib.sha256(repr(req).encode("utf-8")).hexdigest()
     result = _get_transcription_request_fingerprint(req)
     assert result == expected
+
+
+def test_get_component_trigger_reads_mapping_and_attributes():
+    payload = {"text": "hello"}
+    assert _get_component_trigger({"submitted": payload}, "submitted") == payload
+    assert _get_component_trigger(None, "submitted") is None
+
+    class Result:
+        submitted = payload
+
+    assert _get_component_trigger(Result(), "submitted") == payload
 
 
 # --- _build_session_state_key ---

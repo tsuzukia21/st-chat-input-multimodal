@@ -8,13 +8,6 @@ from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
 import streamlit as st
-import streamlit.components.v1 as components
-
-# Create a _RELEASE constant. We'll set this to False while we're developing
-# the component, and True when we're ready to package and distribute it.
-# (This is, of course, optional - there are innumerable ways to manage your
-# release process.)
-_RELEASE = True
 
 _DEFAULT_ACCEPTED_FILE_TYPES = ["jpg", "jpeg", "png", "gif", "webp"]
 _DEFAULT_MAX_FILES = 5
@@ -77,29 +70,36 @@ _TRANSCRIPTION_TEMPORARY_STATUS_CODES = {408, 409, 429}
 
 _LOGGER = logging.getLogger(__name__)
 
-# Declare a Streamlit component. `declare_component` returns a function
-# that is used to create instances of the component. We're naming this
-# function "_component_func", with an underscore prefix, because we don't want
-# to expose it directly to users. Instead, we'll create a custom wrapper
-# function, below, that will serve as our component's public API.
+_COMPONENT_NAME = "st-chat-input-multimodal.st_chat_input_multimodal"
+_COMPONENT_HTML = '<div class="react-root"></div>'
+_component_func: Optional[Any] = None
 
-# It's worth noting that this call will import `my_component.frontend.build`,
-# so you'll need to have the component built first.
 
-if not _RELEASE:
-    _component_func = components.declare_component(
-        "st_chat_input_multimodal",
-        url="http://localhost:3000",
-    )
-else:
-    # When we're distributing a production version of the component, we'll
-    # replace the `url` param with `path`, and point it to to the component's
-    # build directory:
-    parent_dir = os.path.dirname(os.path.abspath(__file__))
-    build_dir = os.path.join(parent_dir, "frontend/build")
-    _component_func = components.declare_component(
-        "st_chat_input_multimodal", path=build_dir
-    )
+def _noop_callback() -> None:
+    return None
+
+
+def _get_component_func() -> Any:
+    """Register the Components v2 frontend on first use."""
+    global _component_func
+    if _component_func is None:
+        _component_func = st.components.v2.component(
+            _COMPONENT_NAME,
+            html=_COMPONENT_HTML,
+            js="index-*.js",
+        )
+    return _component_func
+
+
+def _get_component_trigger(component_result: Any, name: str) -> Any:
+    if component_result is None:
+        return None
+    if isinstance(component_result, dict):
+        return component_result.get(name)
+    try:
+        return component_result[name]
+    except Exception:
+        return getattr(component_result, name, None)
 
 
 def _build_session_state_key(key: str, suffix: str) -> str:
@@ -703,25 +703,31 @@ def multimodal_chat_input(
 
     # Pin the input to the bottom of the page, preferring the public API.
     with _get_bottom_container():
-        component_value = _component_func(
-            placeholder=placeholder,
-            max_chars=max_chars,
-            disabled=disabled,
-            accepted_file_types=accepted_file_types,
-            max_file_size_mb=max_file_size_mb,
-            max_files=max_files,
-            enable_voice_input=enable_voice_input,
-            voice_recognition_method=voice_recognition_method,
-            voice_language=voice_language,
-            max_recording_time=max_recording_time,
-            transcription_result=transcription_result,
-            transcription_error=transcription_error,
-            transcription_feedback_id=transcription_feedback_id,
+        component_result = _get_component_func()(
             key=key,
-            default=None,
+            data={
+                "placeholder": placeholder,
+                "max_chars": max_chars,
+                "disabled": disabled,
+                "accepted_file_types": accepted_file_types,
+                "max_file_size_mb": max_file_size_mb,
+                "max_files": max_files,
+                "enable_voice_input": enable_voice_input,
+                "voice_recognition_method": voice_recognition_method,
+                "voice_language": voice_language,
+                "max_recording_time": max_recording_time,
+                "transcription_result": transcription_result,
+                "transcription_error": transcription_error,
+                "transcription_feedback_id": transcription_feedback_id,
+            },
+            on_submitted_change=_noop_callback,
+            on_transcription_request_change=_noop_callback,
         )
 
-    transcription_request = _get_transcription_request(component_value)
+    component_value = _get_component_trigger(component_result, "submitted")
+    transcription_request = _get_transcription_request(
+        _get_component_trigger(component_result, "transcription_request")
+    )
     if transcription_request is not None:
         request_fingerprint = _get_transcription_request_fingerprint(
             transcription_request

@@ -1,5 +1,8 @@
-import { Streamlit } from 'streamlit-component-lib'
 import type { SpeechRecognitionConstructor, TranscriptionRequest } from '../types'
+
+export type TranscriptionRequestSender = (
+  request: TranscriptionRequest
+) => void
 
 /**
  * Format recording time in MM:SS format
@@ -48,6 +51,7 @@ export const sendAudioForTranscription = async (
   audioChunks: Blob[],
   language: string,
   requestId: number,
+  sendRequest: TranscriptionRequestSender,
   mimeType = 'audio/webm'
 ): Promise<void> => {
   if (audioChunks.length === 0) {
@@ -62,5 +66,5 @@ export const sendAudioForTranscription = async (
     request_id: requestId,
   }
 
-  Streamlit.setComponentValue(request)
+  sendRequest(request)
 }

@@ -176,7 +176,7 @@ Each component only receives **plain React props** and therefore can be reused i
 |------|----------|------------------|
 | `useFileUpload` | `hooks/useFileUpload.ts` | Drag-and-drop, clipboard paste, file validation & base64 conversion. |
 | `useVoiceRecording` | `hooks/useVoiceRecording.ts` | Microphone access, timer, Web-Speech / server-side Whisper integration, and cleanup. |
-| `useStyles` | `hooks/useStyles.ts` | Builds style objects from state and the Streamlit theme. |
+| `useStyles` | `hooks/useStyles.ts` | Builds style objects from state and Streamlit CSS theme variables. |
 
 ### 4.3  Utilities
 
@@ -255,11 +255,11 @@ uv run mypy st_chat_input_multimodal/
 ```bash
 # inside st_chat_input_multimodal/frontend
 npm ci
-npm start        # hot-reload at http://localhost:3000
+npm run dev      # watch rebuild for Components v2
 npm run build    # production build (emitted under build/)
 ```
 
-The Python wrapper looks for `frontend/build` when `_RELEASE = True` (default). During development set `_RELEASE = False` to proxy to the dev server.
+The Python wrapper registers a Components v2 frontend and loads `frontend/build/index-*.js`. During development, run `npm run dev` and refresh the Streamlit app after the rebuild.
 
 ---
 

@@ -46,9 +46,16 @@ include-package-data = false
 
 [tool.setuptools.package-data]
 st_chat_input_multimodal = [
-    "frontend/build/*",
-    "frontend/build/assets/*",
+    "frontend/build/**/*",
+    "pyproject.toml",
 ]
+
+[tool.streamlit.component]
+# Duplicate the inner manifest so editable installs are discovered even when
+# Streamlit reads the repository-root pyproject.toml first.
+[[tool.streamlit.component.components]]
+name = "st_chat_input_multimodal"
+asset_dir = "frontend/build"
 
 [tool.setuptools.dynamic]
 version = { file = ["VERSION"] }

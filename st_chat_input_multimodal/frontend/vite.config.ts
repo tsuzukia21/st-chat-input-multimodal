@@ -1,24 +1,28 @@
-import { defineConfig, loadEnv, UserConfig } from "vite"
+import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react-swc"
 
 /**
- * Vite configuration for Streamlit React Component development
+ * Vite library build for a Streamlit Components v2 package.
  *
- * @see https://vitejs.dev/config/ for complete Vite configuration options
+ * Streamlit loads the hashed ES module from frontend/build.
  */
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd())
-
-  const port = env.VITE_PORT ? parseInt(env.VITE_PORT) : 3000
+  const isProd = mode === "production"
 
   return {
     base: "./",
     plugins: [react()],
-    server: {
-      port,
+    define: {
+      "process.env.NODE_ENV": JSON.stringify(mode),
     },
     build: {
       outDir: "build",
+      sourcemap: !isProd,
+      lib: {
+        entry: "./src/index.tsx",
+        formats: ["es"],
+        fileName: "index-[hash]",
+      },
     },
-  } satisfies UserConfig
+  }
 })

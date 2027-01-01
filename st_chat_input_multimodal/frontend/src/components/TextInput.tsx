@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, KeyboardEvent, ChangeEvent, ClipboardEvent } from 'react'
+import { UI_LAYOUT } from '../constants'
 
 interface TextInputProps {
   value: string
@@ -11,6 +12,8 @@ interface TextInputProps {
   disabled: boolean
   maxChars?: number
   style: React.CSSProperties
+  wrapperStyle: React.CSSProperties
+  counterStyle: React.CSSProperties
   onHeightChange?: (height: number) => void
 }
 
@@ -25,6 +28,8 @@ export const TextInput: React.FC<TextInputProps> = ({
   disabled,
   maxChars,
   style,
+  wrapperStyle,
+  counterStyle,
   onHeightChange
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -79,8 +84,12 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
   }, [value, onHeightChange])
 
+  const textAreaStyle = maxChars
+    ? { ...style, padding: UI_LAYOUT.textAreaPaddingWithCounter }
+    : style
+
   return (
-    <>
+    <div style={wrapperStyle}>
       <textarea
         ref={textareaRef}
         value={value}
@@ -91,20 +100,14 @@ export const TextInput: React.FC<TextInputProps> = ({
         onPaste={onPaste}
         placeholder={placeholder}
         disabled={disabled}
-        style={style}
+        style={textAreaStyle}
         rows={1}
       />
-      {maxChars && (
-        <div style={{
-          fontSize: '12px',
-          color: '#9ca3af',
-          marginRight: '8px',
-          alignSelf: 'flex-end',
-          paddingBottom: '8px',
-        }}>
+      {maxChars ? (
+        <div style={counterStyle}>
           {value.length}/{maxChars}
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
   )
 } 

@@ -174,7 +174,7 @@ multimodal_chat_input(
 |------|------|------|
 | `useFileUpload` | `hooks/useFileUpload.ts` | ドラッグ&ドロップ、貼り付け、ファイル検証、base64 変換を担当。 |
 | `useVoiceRecording` | `hooks/useVoiceRecording.ts` | マイク制御、録音タイマー、Web Speech / サーバー側 Whisper 連携、クリーンアップを担当。 |
-| `useStyles` | `hooks/useStyles.ts` | 状態と Streamlit theme からスタイルオブジェクトを生成。 |
+| `useStyles` | `hooks/useStyles.ts` | 状態と Streamlit の CSS テーマ変数からスタイルオブジェクトを生成。 |
 
 ### 4.3  ユーティリティ
 
@@ -253,11 +253,11 @@ uv run mypy st_chat_input_multimodal/
 ```bash
 # st_chat_input_multimodal/frontend 配下で実行
 npm ci
-npm start        # http://localhost:3000 で開発サーバー起動
+npm run dev      # Components v2 用の watch ビルド
 npm run build    # build/ に本番用バンドルを出力
 ```
 
-Python 側ラッパーは、`_RELEASE = True` のとき `frontend/build` を読み込みます。開発時は `_RELEASE = False` にして dev server を参照します。
+Python 側ラッパーは Components v2 として登録し、`frontend/build/index-*.js` を読み込みます。開発時は `npm run dev` で再ビルドし、Streamlit アプリを再読み込みします。
 
 ---
 

@@ -78,7 +78,8 @@ export interface TranscriptionRequest {
 
 export interface RawComponentArgs {
   placeholder?: string
-  max_chars?: number
+  max_chars?: number | null
+  disabled?: boolean
   accepted_file_types?: string[]
   max_file_size_mb?: number
   max_files?: number
@@ -86,9 +87,9 @@ export interface RawComponentArgs {
   voice_recognition_method?: VoiceRecognitionMethod
   voice_language?: string
   max_recording_time?: number
-  transcription_result?: string
-  transcription_error?: string
-  transcription_feedback_id?: string
+  transcription_result?: string | null
+  transcription_error?: string | null
+  transcription_feedback_id?: string | null
 }
 
 export interface ComponentArgs {

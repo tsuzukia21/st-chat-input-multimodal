@@ -1,14 +1,6 @@
 import { useCallback } from 'react'
 import { FRAME_HEIGHT, UI_LAYOUT, UI_STYLE } from '../constants'
 
-interface Theme {
-  primaryColor?: string
-  backgroundColor?: string
-  secondaryBackgroundColor?: string
-  textColor?: string
-  font?: string
-}
-
 interface StyleOptions {
   isFocused: boolean
   isDragOver: boolean
@@ -19,13 +11,15 @@ interface StyleOptions {
   uploadedFilesLength: number
 }
 
-export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
-  return useCallback((): Record<string, React.CSSProperties> => {
-    const primaryColor = theme?.primaryColor || "#ff6b6b"
-    const backgroundColor = theme?.backgroundColor || "#ffffff"
-    const secondaryBackgroundColor = theme?.secondaryBackgroundColor || "#f0f2f6"
-    const textColor = theme?.textColor || "#262730"
+const PRIMARY_COLOR = 'var(--st-primary-color)'
+const BACKGROUND_COLOR = 'var(--st-background-color)'
+const SECONDARY_BACKGROUND_COLOR = 'var(--st-secondary-background-color)'
+const TEXT_COLOR = 'var(--st-text-color)'
+const BORDER_COLOR = 'var(--st-border-color, rgba(49, 51, 63, 0.2))'
+const FONT_FAMILY = 'var(--st-font, sans-serif)'
 
+export const useStyles = (options: StyleOptions) => {
+  return useCallback((): Record<string, React.CSSProperties> => {
     const {
       isFocused,
       isDragOver,
@@ -35,11 +29,11 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
       disabled,
       uploadedFilesLength
     } = options
-    
+
     return {
       outerContainer: {
         width: UI_LAYOUT.fullWidth,
-        backgroundColor: backgroundColor,
+        backgroundColor: BACKGROUND_COLOR,
         padding: UI_LAYOUT.outerContainerPadding,
         display: 'flex',
         flexDirection: 'column',
@@ -57,13 +51,23 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
       filePreview: {
         display: 'flex',
         alignItems: 'center',
-        backgroundColor: secondaryBackgroundColor,
-        border: '1px solid rgba(49, 51, 63, 0.2)',
+        backgroundColor: SECONDARY_BACKGROUND_COLOR,
+        border: `1px solid ${BORDER_COLOR}`,
         borderRadius: UI_LAYOUT.filePreviewBorderRadius,
         padding: UI_LAYOUT.filePreviewPadding,
         fontSize: UI_LAYOUT.filePreviewFontSize,
-        color: textColor,
+        color: TEXT_COLOR,
         gap: UI_LAYOUT.filePreviewGap,
+        minHeight: '56px',
+      } as React.CSSProperties,
+
+      fileThumbnail: {
+        width: UI_LAYOUT.fileThumbnailSize,
+        height: UI_LAYOUT.fileThumbnailSize,
+        objectFit: 'cover' as const,
+        borderRadius: UI_LAYOUT.fileThumbnailRadius,
+        flexShrink: 0,
+        backgroundColor: BACKGROUND_COLOR,
       } as React.CSSProperties,
 
       fileInfo: {
@@ -81,14 +85,14 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
       } as React.CSSProperties,
 
       fileSize: {
-        color: '#9ca3af',
+        color: 'var(--st-gray-text-color, #9ca3af)',
         fontSize: UI_LAYOUT.fileSizeFontSize,
       } as React.CSSProperties,
 
       removeButton: {
         background: 'none',
         border: 'none',
-        color: '#ef4444',
+        color: 'var(--st-red-color, #ef4444)',
         cursor: 'pointer',
         fontSize: UI_LAYOUT.controlFontSize,
         lineHeight: UI_STYLE.removeButtonLineHeight,
@@ -99,19 +103,22 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        flexShrink: 0,
         transition: UI_STYLE.backgroundTransition,
       } as React.CSSProperties,
-      
+
       container: {
         display: 'flex',
         alignItems: 'flex-start',
         gap: UI_LAYOUT.zeroSpacing,
         padding: UI_LAYOUT.zeroSpacing,
-        backgroundColor: isDragOver ? `${primaryColor}20` : secondaryBackgroundColor,
+        backgroundColor: isDragOver
+          ? 'color-mix(in srgb, var(--st-primary-color) 12%, transparent)'
+          : SECONDARY_BACKGROUND_COLOR,
         borderRadius: UI_LAYOUT.controlBorderRadius,
-        border: `2px solid ${isDragOver ? primaryColor : (isFocused ? primaryColor : 'rgba(49, 51, 63, 0.2)')}`,
+        border: `2px solid ${isDragOver || isFocused ? PRIMARY_COLOR : BORDER_COLOR}`,
         transition: UI_STYLE.transition,
-        fontFamily: theme?.font || 'sans-serif',
+        fontFamily: FONT_FAMILY,
         minHeight: UI_LAYOUT.outerContainerMinHeight,
         position: 'relative',
         width: UI_LAYOUT.fullWidth,
@@ -124,7 +131,7 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         width: `${FRAME_HEIGHT.base}px`,
         height: `${FRAME_HEIGHT.base}px`,
         backgroundColor: 'transparent',
-        color: textColor,
+        color: TEXT_COLOR,
         border: 'none',
         borderRadius: UI_LAYOUT.circleBorderRadius,
         cursor: 'pointer',
@@ -134,6 +141,7 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         fontSize: UI_LAYOUT.controlFontSize,
         outline: 'none',
         alignSelf: 'flex-start',
+        flexShrink: 0,
       } as React.CSSProperties,
 
       voiceButton: {
@@ -142,36 +150,45 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         justifyContent: 'center',
         width: `${FRAME_HEIGHT.base}px`,
         height: `${FRAME_HEIGHT.base}px`,
-        backgroundColor: isRecording ? '#ef4444' : 'transparent',
-        color: isRecording ? '#ffffff' : (isTranscribing ? '#f59e0b' : textColor),
+        backgroundColor: isRecording ? 'var(--st-red-color, #ef4444)' : 'transparent',
+        color: isRecording
+          ? '#ffffff'
+          : (isTranscribing ? 'var(--st-orange-color, #f59e0b)' : TEXT_COLOR),
         border: 'none',
         borderRadius: UI_LAYOUT.circleBorderRadius,
         cursor: disabled || isTranscribing ? 'not-allowed' : 'pointer',
         transition: UI_STYLE.transition,
         fontSize: UI_LAYOUT.controlFontSize,
         outline: 'none',
-        position: 'relative',
         marginTop: UI_LAYOUT.controlMargin,
         alignSelf: 'flex-start',
+        flexShrink: 0,
       } as React.CSSProperties,
 
       recordingStatus: {
-        position: 'absolute',
-        top: UI_LAYOUT.recordingStatusTop,
-        left: UI_LAYOUT.recordingStatusLeft,
-        transform: UI_LAYOUT.recordingStatusTransform,
-        fontSize: UI_LAYOUT.recordingStatusFontSize,
-        color: '#ef4444',
-        whiteSpace: 'nowrap' as const,
-        background: 'rgba(255, 255, 255, 0.95)',
+        display: 'flex',
+        alignItems: 'center',
+        height: `${FRAME_HEIGHT.base}px`,
+        marginTop: UI_LAYOUT.controlMargin,
         padding: UI_LAYOUT.recordingStatusPadding,
-        borderRadius: UI_LAYOUT.recordingStatusBorderRadius,
-        border: '1px solid rgba(239, 68, 68, 0.3)',
-        zIndex: UI_STYLE.floatingZIndex,
+        fontSize: UI_LAYOUT.recordingStatusFontSize,
+        fontVariantNumeric: 'tabular-nums',
+        color: 'var(--st-red-color, #ef4444)',
+        whiteSpace: 'nowrap' as const,
+        flexShrink: 0,
+        alignSelf: 'flex-start',
       } as React.CSSProperties,
-      
+
+      textAreaWrapper: {
+        position: 'relative',
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+      } as React.CSSProperties,
+
       textArea: {
         flex: 1,
+        width: UI_LAYOUT.fullWidth,
         minHeight: `${FRAME_HEIGHT.minTextArea}px`,
         maxHeight: `${FRAME_HEIGHT.maxTextArea}px`,
         padding: UI_LAYOUT.textAreaPadding,
@@ -181,7 +198,7 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         fontSize: UI_LAYOUT.textAreaFontSize,
         lineHeight: UI_LAYOUT.textAreaLineHeight,
         backgroundColor: 'transparent',
-        color: textColor,
+        color: TEXT_COLOR,
         fontFamily: 'inherit',
         borderRadius: UI_LAYOUT.controlBorderRadius,
         opacity: isRecording || isTranscribing ? UI_STYLE.busyOpacity : 1,
@@ -190,7 +207,7 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         whiteSpace: 'pre-wrap',
         boxSizing: 'border-box',
       } as React.CSSProperties,
-      
+
       sendButton: {
         display: 'flex',
         alignItems: 'center',
@@ -198,7 +215,9 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         width: `${FRAME_HEIGHT.base}px`,
         height: `${FRAME_HEIGHT.base}px`,
         backgroundColor: 'transparent',
-        color: hasContent && !isRecording && !isTranscribing ? primaryColor : 'rgba(49, 51, 63, 0.4)',
+        color: hasContent && !isRecording && !isTranscribing
+          ? PRIMARY_COLOR
+          : 'color-mix(in srgb, var(--st-text-color) 40%, transparent)',
         border: 'none',
         borderRadius: UI_LAYOUT.circleBorderRadius,
         cursor: hasContent && !disabled && !isRecording && !isTranscribing ? 'pointer' : 'not-allowed',
@@ -207,14 +226,17 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         marginTop: UI_LAYOUT.controlMargin,
         fontSize: UI_LAYOUT.controlFontSize,
         alignSelf: 'flex-start',
+        flexShrink: 0,
       } as React.CSSProperties,
-      
+
       charCounter: {
+        position: 'absolute',
+        right: UI_LAYOUT.charCounterRight,
+        bottom: UI_LAYOUT.charCounterBottom,
         fontSize: UI_LAYOUT.filePreviewFontSize,
-        color: '#9ca3af',
-        marginRight: UI_LAYOUT.charCounterMarginRight,
-        alignSelf: 'flex-end',
-        paddingBottom: UI_LAYOUT.filePreviewGap,
+        color: 'var(--st-gray-text-color, #9ca3af)',
+        lineHeight: 1,
+        pointerEvents: 'none',
       } as React.CSSProperties,
 
       hiddenFileInput: {
@@ -227,16 +249,16 @@ export const useStyles = (theme: Theme | undefined, options: StyleOptions) => {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: `${primaryColor}10`,
+        backgroundColor: 'color-mix(in srgb, var(--st-primary-color) 6%, transparent)',
         borderRadius: UI_LAYOUT.controlBorderRadius,
         display: isDragOver ? 'flex' : 'none',
         alignItems: 'center',
         justifyContent: 'center',
         fontSize: UI_LAYOUT.dragOverlayFontSize,
-        color: primaryColor,
+        color: PRIMARY_COLOR,
         fontWeight: UI_STYLE.mediumFontWeight,
         pointerEvents: 'none',
       } as React.CSSProperties,
     }
-  }, [theme, options])
-} 
+  }, [options])
+}

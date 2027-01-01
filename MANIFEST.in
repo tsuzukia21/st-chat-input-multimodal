@@ -1,2 +1,3 @@
 include VERSION
+include st_chat_input_multimodal/pyproject.toml
 recursive-include st_chat_input_multimodal/frontend/build *

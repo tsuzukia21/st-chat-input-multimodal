@@ -33,7 +33,7 @@ cd st_chat_input_multimodal/frontend
 # Install dependencies
 npm install
 
-# Development server (hot reload)
+# Watch rebuild for Components v2
 npm start
 # or
 npm run dev
@@ -46,9 +46,9 @@ npm run build
 
 ### Component Flow
 1. **Python wrapper** (`__init__.py`) exposes `multimodal_chat_input()` function
-2. **Release toggle**: `_RELEASE = True` uses built frontend, `False` proxies to dev server
+2. **Components v2 registration**: `st.components.v2.component` loads `frontend/build/index-*.js`
 3. **React frontend** (`MyComponent.tsx`) handles all UI interactions
-4. **Data flow**: Frontend → Streamlit bridge → Python function return
+4. **Data flow**: Frontend trigger → Streamlit bridge → Python function return
 
 ### Key Frontend Structure
 - `MyComponent.tsx`: Main component exported to Streamlit
@@ -58,7 +58,7 @@ npm run build
 - `types/`: TypeScript type definitions
 
 ### Development Mode Setup
-Set `_RELEASE = False` in `__init__.py:10` to develop frontend with hot reload. Frontend dev server runs on `http://localhost:3000`.
+Run `npm run dev` in `st_chat_input_multimodal/frontend` to watch and rebuild the Components v2 bundle, then refresh the Streamlit app.
 
 ## Key Features Implementation
 
@@ -93,4 +93,4 @@ Run tests with: `uv run pytest`
 
 1. **Frontend build**: `npm run build` creates optimized bundle in `frontend/build/`
 2. **Python packaging**: `pyproject.toml` includes frontend build via package data
-3. **Distribution**: Component loads from `frontend/build/` when `_RELEASE = True`
+3. **Distribution**: Streamlit serves `frontend/build/` from the package manifest

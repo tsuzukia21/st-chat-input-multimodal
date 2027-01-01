@@ -1,16 +1,18 @@
 {
   "name": "st_chat_input_multimodal",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
+    "@streamlit/component-v2-lib": "^0.2.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "streamlit-component-lib": "^2.0.0"
+    "react-dom": "^18.3.1"
   },
   "scripts": {
-    "start": "vite",
-    "build": "tsc && vite build"
+    "start": "vite build --watch",
+    "dev": "vite build --watch",
+    "clean": "rm -rf build",
+    "build": "tsc && npm run clean && vite build"
   },
   "eslintConfig": {
     "extends": "react-app"

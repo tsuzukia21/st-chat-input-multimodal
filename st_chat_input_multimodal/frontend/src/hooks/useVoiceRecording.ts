@@ -29,6 +29,12 @@ interface UseVoiceRecordingProps {
   onTextUpdate: (text: string) => void
   onError?: (error: ErrorState) => void
   onClearError?: () => void
+  onTranscriptionRequest: (request: {
+    type: 'transcription_request'
+    audio_data: string
+    language: string
+    request_id: number
+  }) => void
 }
 
 const getSpeechRecognitionErrorMessage = (error: string): string => {
@@ -64,6 +70,7 @@ export const useVoiceRecording = ({
   onTextUpdate,
   onError,
   onClearError,
+  onTranscriptionRequest,
 }: UseVoiceRecordingProps) => {
   const [isRecording, setIsRecording] = useState<boolean>(false)
   const [recordingTime, setRecordingTime] = useState<number>(0)
@@ -401,6 +408,7 @@ export const useVoiceRecording = ({
         audioChunks,
         voiceLanguage,
         requestId,
+        onTranscriptionRequest,
         mimeType
       )
 
@@ -416,7 +424,13 @@ export const useVoiceRecording = ({
       }
       logError('Audio transcription request error', error)
     }
-  }, [clearAudioChunks, voiceRecognitionMethod, voiceLanguage, reportError])
+  }, [
+    clearAudioChunks,
+    voiceRecognitionMethod,
+    voiceLanguage,
+    reportError,
+    onTranscriptionRequest,
+  ])
 
   /**
    * Start voice recording
